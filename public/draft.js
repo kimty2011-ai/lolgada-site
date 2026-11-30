@@ -93,7 +93,8 @@ const dName = p => `${esc(p.name)}${p.guest ? '<span class="gtag">GUEST</span>' 
 const dInfo = p => { const r = p.guest || typeof rosterOf !== 'function' ? {} : rosterOf(p.id);
   const t = MT[r.tier]?.n || tierOf(p)?.n || '티어 미정', ps = r.main ? [r.main, r.sub].filter(k => PK[k]).map(k => PK[k].e + PK[k].n).join(' ') : posTxt(p);
   return `${esc(t)} · ${esc(ps)}` };
-function dPersonRow(p, on) { return `<button class="d-p ${on ? 'on' : ''}" data-a="din" data-id="${p.id}"><span class="d-ck">${on ? '✔' : ''}</span><span class="d-nm">${dName(p)}<span class="d-info">${dInfo(p)}</span></span></button>` }
+function dPersonRow(p, on) { const b = `<button class="d-p ${on ? 'on' : ''}" data-a="din" data-id="${p.id}"><span class="d-ck">${on ? '✔' : ''}</span><span class="d-nm">${dName(p)}<span class="d-info">${dInfo(p)}</span></span></button>`;
+  return p.guest ? `<div class="d-pw">${b}<button class="d-gx" data-a="gdel" data-id="${p.id}" title="게스트 삭제">✕</button></div>` : b }
 function dSetupList(d) {
   const inSet = new Set(d.in), q = DSYNC.q.trim().toLowerCase();
   const all = [...S.players, ...C.guests].filter(p => !q || p.name.toLowerCase().includes(q)).sort(nameSort);
@@ -189,7 +190,14 @@ function dOrderHTML(d) {
     body = `<div class="sub" style="text-align:center;margin-bottom:8px">선후픽 선택권을 어떻게 정할까요? (동밸런스면 랜덤, 밸런스가 안 맞으면 직접 지정)</div>
       <div class="d-choose"><button class="btn" data-a="dohow" data-v="random"><b>🎲 랜덤</b><span>동밸런스일 때</span></button><button class="btn" data-a="dohow" data-v="manual"><b>👆 직접 지정</b><span>밸런스 안 맞을 때</span></button></div>`;
   }
-  return `<div class="card d-rps"><div class="h2">🎫 선후픽 정하기 <span class="sub">${d.mode === 'one' ? '1명씩 방식 · 선택권 = 선픽' : '1-2-2-2-1 방식 · 선택권을 얻으면 선픽 1명 / 후픽 2명 중 선택'}</span></div>${caps}<div style="margin-top:14px">${body}</div></div>`;
+  return `<div class="card d-rps"><div class="h2">🎫 선후픽 정하기 <span class="sub">${d.mode === 'one' ? '1명씩 방식 · 선택권 = 선픽' : '1-2-2-2-1 방식 · 선택권을 얻으면 선픽 1명 / 후픽 2명 중 선택'}</span></div>${caps}<div style="margin-top:14px">${body}</div></div>
+    ${dPoolCard(d)}`;
+}
+// 선후픽 판단용: 팀장 빼고 뽑힐 참가자 명단 (보기만)
+function dPoolCard(d) {
+  const pool = dPool(d).filter(id => !d.caps.includes(id)), size = dTeamSize(d), wait = Math.max(0, pool.length - (size - 1) * 2);
+  return `<div class="card"><div class="h2">🙋 뽑을 참가자 <span class="tag t-mut">${pool.length}명</span><span class="sub mla">팀당 ${size}명${wait ? ` · ${wait}명은 대기` : ''}</span></div>
+    <div class="d-plist">${pool.map(id => { const p = cPerson(id); return `<div class="d-p"><span class="d-nm">${dName(p)}<span class="d-info">${dInfo(p)}</span></span></div>` }).join('') || '<div class="empty-note">참가자가 없어요</div>'}</div></div>`;
 }
 function dDoneHTML(d) {
   return `<div class="card d-final"><div class="h2">🎉 팀 구성 완료</div>
@@ -240,6 +248,8 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 .d-steps span{padding:5px 11px;border-radius:999px;font-size:12px;font-weight:800;color:var(--mut);background:var(--glass);border:1px solid var(--line2)}
 .d-steps span.on{color:#04121a;background:var(--teal);border-color:transparent}
 .d-plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.d-pw{position:relative;display:flex}.d-pw>.d-p{flex:1;padding-right:30px}
+.d-gx{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;border:1px solid var(--line2);background:rgba(255,84,104,.12);color:#ff8795;font-weight:900;cursor:pointer;line-height:1}.d-gx:hover{background:rgba(255,84,104,.3)}
 .d-p{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);text-align:left;flex-wrap:wrap}
 .d-p.on{border-color:var(--teal);background:rgba(10,200,185,.1)}.d-p:disabled{opacity:.5}
 .d-p .d-nm{flex:1;min-width:0;font-weight:800}.d-info{display:block;font-size:11.5px;font-weight:600;color:var(--mut);margin-top:2px}.d-slot .d-info{display:inline;margin-left:6px}.d-ck{width:18px;height:18px;border-radius:6px;border:1px solid var(--line);display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:var(--teal2)}

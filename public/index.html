@@ -725,11 +725,7 @@ const DEF_TIERS=[
   {k:'M0',n:'마스터 0~399LP',s:6},{k:'DI',n:'다이아',s:4},{k:'EM',n:'에메랄드',s:3},
   {k:'PL',n:'플래티넘',s:2},{k:'GO',n:'골드',s:1},{k:'SI',n:'실버',s:1},{k:'BR',n:'브론즈',s:1},{k:'IR',n:'아이언',s:1}
 ];
-const DEF_ADJS=[
-  {id:'order',e:'👑',n:'오더 가능',v:1,d:'팀원 전체 오더 가능 · 운영진·심사위원 결정'},
-  {id:'jp',e:'⚖️',n:'심사위원 가점',v:1,d:'심사위원 점수 의견 반영'},
-  {id:'jm',e:'🔻',n:'심사위원 감점',v:-1,d:'심사위원 점수 의견 반영'}
-];
+const DEF_ADJS=[]; // 시즌2: 고정 조정 항목 없음 · 운영진 판단으로 선수별 ±0.5점 단위 보정(p.ex)만
 /* 주포지션 보정(%) · 가산은 주포지션으로 출전할 때만, 감산은 기본값 자체에 적용 (서폿 주포 −10%) */
 const DEF_POSB={TOP:0,JGL:20,MID:10,ADC:0,SUP:-10};
 const AF=['players','teams','league','bracket','tiers','adjs','posB','cap','rules','mode']; // 시즌별로 보관하는 팀 대항전 필드
@@ -813,7 +809,7 @@ const RO_MSG='🔒 운영진 PIN을 입력해야 수정할 수 있어요';
 const CLIENT=Math.random().toString(36).slice(2);
 const SH_COLS=[
   {k:'rk',h:'#',w:30},{k:'name',h:'닉네임',w:176,l:1},{k:'tier',h:'티어 구간',w:118,l:1},{k:'ts',h:'티어',w:40},
-  {k:'adj',h:'조정',w:62},{k:'tot',h:'기본점수',w:54},{k:'pref',h:'지망',w:92,l:1},
+  {k:'adj',h:'보정',w:62},{k:'tot',h:'기본점수',w:54},{k:'pref',h:'지망',w:92,l:1},
   ...POS.map(P=>({k:P.k,h:P.n,w:42,lane:1})),{k:'act',h:'참가',w:40}
 ];
 
@@ -825,6 +821,7 @@ const rnd=n=>Math.floor(Math.random()*n);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const sgn=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
 const num=(v,d)=>(v===null||v===''||v===undefined||!Number.isFinite(+v))?d:Math.round(+v);
+const half=(v,d)=>(v===null||v===''||v===undefined||!Number.isFinite(+v))?d:Math.round(+v*2)/2; // 운영진 보정은 0.5점 단위
 const clone=o=>JSON.parse(JSON.stringify(o));
 const vcls=v=>v>0?'vpos':v<0?'vneg':'vzero';
 const nameSort=(a,b)=>a.name.localeCompare(b.name,'ko');
@@ -833,7 +830,7 @@ const nameSort=(a,b)=>a.name.localeCompare(b.name,'ko');
 function mkPlayer(s,o={}){return{id:s.seq++,name:'새 멤버',title:'',tc:'',base:4,tier:'',adj:[],pos:[],no:[],ps:{},active:true,...o}}
 function newTeam(s,i){const p=TEAM_PRESETS[i%TEAM_PRESETS.length];return{id:'t'+(s.seq++),name:p.n,color:p.c,slots:Object.fromEntries(POS.map(P=>[P.k,null])),locks:{}}}
 function defaultState(){
-  const s={v:5,seq:1,cap:29,mode:'balance',tiers:clone(DEF_TIERS),adjs:clone(DEF_ADJS),posB:{...DEF_POSB},rules:clone(DEF_RULES),
+  const s={v:6,seq:1,cap:0,mode:'balance',tiers:clone(DEF_TIERS),adjs:clone(DEF_ADJS),posB:{...DEF_POSB},rules:clone(DEF_RULES),
     players:[],teams:[],bracket:null,league:null,ts:defTS(),pinHash:null,meta:{name:'시즌4',start:'2026-11-01',end:'2026-11-30'},updatedAt:0};
   DEFAULT_PLAYERS.forEach(([name,base,adj,pos])=>s.players.push(mkPlayer(s,{name,base,adj:adj||[],pos:pos||[]})));
   for(let i=0;i<5;i++)s.teams.push(newTeam(s,i));
@@ -843,10 +840,10 @@ function normalize(src){
   const d=defaultState();
   if(!src||typeof src!=='object')return d;
   const ver=+src.v||1;
-  const o={...d,...src,v:5};
+  const o={...d,...src,v:6};
   // v4: 티어 키를 멤버 탭 티어로 교체 · v5: 마스터 구간 4개(0~399·400~799·800~1199·1200+)로 → 예전 표는 새 기본표로
   o.tiers=ver>=5&&Array.isArray(src.tiers)&&src.tiers.length?src.tiers.map((t,i)=>({k:String(t.k??('T'+i)),n:String(t.n||'구간').slice(0,30),s:num(t.s,0)})):clone(DEF_TIERS);
-  o.adjs=Array.isArray(src.adjs)?src.adjs.map((a,i)=>({id:String(a.id??('A'+i)),e:String(a.e||'➕').slice(0,4),n:String(a.n||'항목').slice(0,20),v:num(a.v,0),d:String(a.d||'').slice(0,60)})):clone(DEF_ADJS);
+  o.adjs=ver>=6&&Array.isArray(src.adjs)?src.adjs.map((a,i)=>({id:String(a.id??('A'+i)),e:String(a.e||'➕').slice(0,4),n:String(a.n||'항목').slice(0,20),v:half(a.v,0),d:String(a.d||'').slice(0,60)})):clone(DEF_ADJS);
   o.posB={...DEF_POSB};if(src.posB&&ver>=3)POS.forEach(P=>o.posB[P.k]=num(src.posB[P.k],DEF_POSB[P.k]));
   const tk=new Set(o.tiers.map(t=>t.k)),ak=new Set(o.adjs.map(a=>a.id));
   o.players=(Array.isArray(src.players)?src.players:d.players).map(p=>{
@@ -858,7 +855,7 @@ function normalize(src){
     const no=Array.isArray(p.no)?[...new Set(p.no.filter(k=>PK[k]))]:[];
     const pos=Array.isArray(p.pos)?[...new Set(p.pos.filter(k=>PK[k]&&!no.includes(k)))]:[];
     const ps={};if(p.ps&&typeof p.ps==='object')POS.forEach(P=>{const v=num(p.ps[P.k],null);if(v!==null)ps[P.k]=v});
-    return{id:Number(p.id),name:String(p.name??'?').slice(0,20),title:String(p.title||'').trim().slice(0,16),tc:TCK.has(p.tc)?p.tc:'',base,tier,adj,pos,no,ps,active:p.active!==false};
+    return{id:Number(p.id),name:String(p.name??'?').slice(0,20),title:String(p.title||'').trim().slice(0,16),tc:TCK.has(p.tc)?p.tc:'',base,tier,adj,ex:clamp(half(p.ex,0),-5,5),pos,no,ps,active:p.active!==false};
   }).filter(p=>Number.isFinite(p.id));
   const ids=new Set(o.players.map(p=>p.id));
   o.teams=(Array.isArray(src.teams)?src.teams:d.teams).map((t,i)=>({
@@ -869,7 +866,7 @@ function normalize(src){
     sub:ids.has(t.sub)?t.sub:null
   }));
   o.seq=Math.max(num(o.seq,1),...o.players.map(p=>p.id+1),1)+5;
-  o.cap=num(src.cap,29);
+  o.cap=ver>=6?clamp(num(src.cap,0),0,99):0; // 0 = 캡 미정 (v6: 시즌2 캡 아직 안 정해서 초기화)
   if(!MODES.some(m=>m.k===o.mode))o.mode='balance';
   o.meta={...d.meta,...(src.meta||{})};
   o.league=normLeague(src.league);
@@ -926,7 +923,7 @@ function commit(fn){
    진행 중 시즌 = S 그대로 · 마감한 시즌 = S.ts.arch[k] 스냅샷.
    마감 시즌을 볼 때는 팀 대항전 탭에서만 S를 스냅샷 합친 뷰로 잠깐 바꿔서 렌더·조작하고, 저장은 commit이 스냅샷에 되돌려 씀 */
 function defTS(){return{cur:'s2',list:[{k:'s2',n:'시즌2',done:false}],arch:{}}}
-function normArch(a){const n=normalize({...a,v:5});return Object.fromEntries(AF.map(f=>[f,n[f]]))}
+function normArch(a){const n=normalize({...a,v:6});return Object.fromEntries(AF.map(f=>[f,n[f]]))}
 function normTS(t){
   if(!t||typeof t!=='object'||!Array.isArray(t.list))return defTS();
   const list=t.list.filter(x=>x&&/^s\d+$/.test(x.k)).map(x=>({k:x.k,n:String(x.n||x.k).slice(0,20),done:!!x.done}));
@@ -946,17 +943,18 @@ const player=id=>id==null?null:S.players.find(p=>p.id===id)||null;
 const tierOf=p=>p.tier?S.tiers.find(t=>t.k===p.tier)||null:null;
 const baseOf=p=>{const t=tierOf(p);return t?t.s:p.base};
 const adjOf=id=>S.adjs.find(a=>a.id===id);
-const adjSum=p=>p.adj.reduce((a,id)=>a+(adjOf(id)?.v||0),0);
+// 운영진 보정 = 조정 항목(오더·심사위원) + 선수별 직접 보정(p.ex) · 0.5점 단위 · 주포지션 보정 뒤에 더함
+const adjSum=p=>p.adj.reduce((a,id)=>a+(adjOf(id)?.v||0),0)+(p.ex||0);
 const adjIcons=p=>p.adj.map(id=>adjOf(id)?.e||'').join('');
 // 기본점수 = (티어 + 조정) × 감산 주포지션 보정(서폿 주포 −10%) — 출전 라인과 상관없이 기본값부터 깎음
 const supMul=p=>{const v=S.posB[mainOf(p)]||0;return v<0?1+v/100:1};
-const totalBase=p=>Math.round((baseOf(p)+adjSum(p))*supMul(p)*10)/10;
+const totalBase=p=>Math.round((baseOf(p)*supMul(p)+adjSum(p))*10)/10;
 const laneBase=(p,k)=>Number.isFinite(p.ps?.[k])?p.ps[k]:baseOf(p);
 const r1=x=>Math.round(x*10)/10;
 const mainOf=p=>p.pos?.[0]||'';
 // 주포지션 보정: 가산(정글·미드)은 주포지션으로 출전할 때만, 감산(서폿)은 그 선수 기본값 전체에
 const posPct=(p,k)=>{const m=mainOf(p),v=S.posB[m]||0;return m&&(m===k||v<0)?v:0};
-const pScore=(p,k)=>r1((laneBase(p,k)+adjSum(p))*(1+posPct(p,k)/100));
+const pScore=(p,k)=>r1(laneBase(p,k)*(1+posPct(p,k)/100)+adjSum(p));
 const teamTotal=t=>r1(POS.reduce((a,P)=>{const p=player(t.slots[P.k]);return a+(p?pScore(p,P.k):0)},0));
 const slotted=()=>{const s=new Set();S.teams.forEach(t=>POS.forEach(P=>{if(t.slots[P.k]!=null)s.add(t.slots[P.k])}));return s};
 const benchList=()=>{const s=slotted();return S.players.filter(p=>p.active&&!s.has(p.id)).sort((a,b)=>totalBase(b)-totalBase(a)||nameSort(a,b))};
@@ -1230,7 +1228,7 @@ function mcard(p){
     </div>
     <div class="mc-score">
       <div class="big">${totalBase(p)}</div>
-      <div class="lbl">기본점수<br><span style="color:var(--teal2)">티어 ${baseOf(p)}${as?` <span class="${vcls(as)}">${sgn(as)}</span> 조정`:''}${supMul(p)<1?` × ${Math.round(supMul(p)*100)}% <span class="sub">(주 ${PK[mainOf(p)].n})</span>`:''}</span></div>
+      <div class="lbl">기본점수<br><span style="color:var(--teal2)">티어 ${baseOf(p)}${supMul(p)<1?` × ${Math.round(supMul(p)*100)}% <span class="sub">(주 ${PK[mainOf(p)].n})</span>`:''}${as?` <span class="${vcls(as)}">${sgn(as)}</span> 운영진 보정`:''}</span></div>
       <div class="badges">${p.adj.map(id=>{const a=adjOf(id);return a?`<span class="tag ${a.v<0?'t-pink':'t-violet'}">${esc(a.e)} ${esc(a.n)}</span>`:''}).join('')}</div>
     </div>
     <div class="mc-title"><span>🏷️ 칭호</span><div class="tcwrap"><input class="inp" data-c="title" data-id="${p.id}" maxlength="16" placeholder="비워두면 표시 안 함" value="${esc(p.title)}" ${D}>
@@ -1241,7 +1239,8 @@ function mcard(p){
       ${S.tiers.map(x=>`<option value="${esc(x.k)}" ${p.tier===x.k?'selected':''}>${esc(x.n)} · ${x.s}점</option>`).join('')}</select></div>
     <div class="mc-f"><span>티어점수</span><div class="stepper"><button data-a="base" data-v="-1" data-id="${p.id}" ${D}>−</button><input type="number" data-c="base" data-id="${p.id}" value="${baseOf(p)}" ${D}><button data-a="base" data-v="1" data-id="${p.id}" ${D}>+</button></div></div>
     <div class="sub" style="margin:-2px 0 6px">💡 👥 멤버 탭에서 티어를 정하면 자동으로 연결돼요</div>`}
-    <div class="mc-f"><span>조정</span><div class="mc-adj">${S.adjs.map(a=>{const on=p.adj.includes(a.id);return`<button class="chip ${on?'on adj'+(a.v<0?' neg':''):''}" data-a="adj" data-id="${p.id}" data-v="${esc(a.id)}" title="${esc(a.d)}" ${D}>${esc(a.e)} ${esc(a.n)} ${sgn(a.v)}</button>`}).join('')||'<span class="sub">[점수 기준]에서 항목 추가</span>'}</div></div>
+    ${S.adjs.length?`<div class="mc-f"><span>조정</span><div class="mc-adj">${S.adjs.map(a=>{const on=p.adj.includes(a.id);return`<button class="chip ${on?'on adj'+(a.v<0?' neg':''):''}" data-a="adj" data-id="${p.id}" data-v="${esc(a.id)}" title="${esc(a.d)}" ${D}>${esc(a.e)} ${esc(a.n)} ${sgn(a.v)}</button>`}).join('')}</div></div>`:''}
+    <div class="mc-f"><span>운영진 보정</span><div class="stepper"><button data-a="exS" data-v="-0.5" data-id="${p.id}" ${D}>−</button><input type="number" step="0.5" data-c="exV" data-id="${p.id}" value="${p.ex||0}" ${D}><button data-a="exS" data-v="0.5" data-id="${p.id}" ${D}>+</button></div><span class="sub">0.5점 단위 · 최종 점수에 더해요</span></div>
     ${lanesLocked(p)?'<div class="sub" style="margin-bottom:4px">지망·불가 포지션: 👥 멤버 탭 기준 · 출전 라인은 🧩 팀 구성에서 골라요</div>':''}
     <div class="prefs">${POS.map(P=>{const i=p.pos.indexOf(P.k),no=p.no.includes(P.k),lk=lanesLocked(p);return`<button class="pf ${i>=0?'on':''} ${i===0?'p1':''} ${no?'no':''}" data-a="pref" data-id="${p.id}" data-v="${P.k}" ${lk?'disabled title="멤버 탭에서 바꿔요"':D}><span>${P.e}</span>${P.n}${i>=0?`<i>${i+1}</i>`:no?'<i>✕</i>':''}</button>`}).join('')}</div>
     <div class="lanes">${POS.map((P,i)=>`<span class="${p.no.includes(P.k)?'no':lanes[i]===best?'best':''}" title="${Number.isFinite(p.ps[P.k])?'개별 점수 적용':''}">${P.n}<b>${lanes[i]}${Number.isFinite(p.ps[P.k])?'*':''}</b></span>`).join('')}
@@ -1300,7 +1299,7 @@ function posModal(id,focus=true){
         <select class="inp" data-c="prank" data-id="${p.id}" data-k="${P.k}" ${lanesLocked(p)?"disabled title=\"👥 멤버 탭에서 바꿔요\"":D}><option value="">미지정</option>${[1,2,3,4,5].map(r=>`<option value="${r}" ${v===String(r)?'selected':''}>${r}지망</option>`).join('')}<option value="no" ${no?'selected':''}>🚫 불가</option></select>
         <input class="inp num" type="number" placeholder="${baseOf(p)}" value="${Number.isFinite(p.ps[P.k])?p.ps[P.k]:''}" data-c="pscore" data-id="${p.id}" data-k="${P.k}" ${D}>
         <span class="pmv">${no?'<span class="sub">-</span>':pScore(p,P.k)}<small>${no?'':'점'}</small></span></div>`}).join('')}</div>
-    <div class="note">최종 = (개별 점수 또는 티어 ${baseOf(p)} + 조정 ${sgn(adjSum(p))}) × 주포지션 보정(${esc(posBText())}) · 🚫 불가 포지션은 자동 밸런스가 거의 배정하지 않아요</div>
+    <div class="note">최종 = (개별 점수 또는 티어 ${baseOf(p)}) × 주포지션 보정(${esc(posBText())}) + 운영진 보정 ${sgn(adjSum(p))} · 🚫 불가 포지션은 자동 밸런스가 거의 배정하지 않아요</div>
     <div class="mbtns"><button class="btn danger" data-a="posreset" data-id="${p.id}" ${D}>↺ 초기화</button><button class="btn pri" data-a="mclose">완료</button></div>`,focus);
 }
 
@@ -1320,14 +1319,14 @@ function sheetRows(){
 function cellVals(p,rk){
   const t=tierOf(p),as=adjSum(p),v={};
   v.rk={t:rk};v.name={t:nmT(p)};v.tier={t:t?t.n:'직접 입력'};v.ts={t:baseOf(p)};
-  v.adj={t:p.adj.length?`${adjIcons(p)} ${sgn(as)}`:'-'};v.tot={t:totalBase(p)};
+  v.adj={t:as?`${adjIcons(p)} ${sgn(as)}`.trim():'-'};v.tot={t:totalBase(p)};
   v.pref={t:p.pos.length?`${PK[p.pos[0]].e} ${p.pos.slice(0,2).map(k=>PK[k].n).join('·')}`:'미정'};
   POS.forEach(P=>{const no=p.no.includes(P.k),i=p.pos.indexOf(P.k);v[P.k]={t:no?'✕':pScore(p,P.k),c:no?'no':i===0?'p1':i===1?'p2':i>1?'p3':''}});
   v.act={t:p.active?'✅':'⬜'};
   return v;
 }
 const SORT_L={score:'점수순',pos:'포지션별',name:'가나다순'};
-const footPlain=()=>`라인 점수 = (티어점수(포지션 개별점수) + 조정) × 주포지션 보정  ·  주포지션 보정: ${posBText()}  ·  조정: ${adjText()}  ·  팀 캡 ${S.cap}점  ·  표시: 빨강 = 1지망, 노랑 = 2지망, 하늘 = 3~5지망, ✕ = 불가`;
+const footPlain=()=>`라인 점수 = 티어점수(포지션 개별점수) × 주포지션 보정 + 운영진 보정  ·  주포지션 보정: ${posBText()}  ·  ${S.adjs.length?`보정 항목: ${adjText()}  ·  `:`운영진 보정 ±0.5점 단위  ·  `}팀 캡 ${S.cap?S.cap+'점':'미정'}  ·  표시: 빨강 = 1지망, 노랑 = 2지망, 하늘 = 3~5지망, ✕ = 불가`;
 function sheetHTML(){
   const rows=sheetRows(),n=S.players.length,act=S.players.filter(p=>p.active).length,A=canEdit();
   return`<div class="sheet" id="sheet">
@@ -1706,10 +1705,10 @@ const RG=()=>UI.reg||(UI.reg={name:'',slots:emptySl(),sub:null,sel:'TOP',fpos:'A
 const regSlotOf=id=>{const r=RG();return r.sub===id?'SUB':POS.map(P=>P.k).find(k=>r.slots[k]===id)||null};
 const regTeamOf=id=>S.teams.find(t=>t.id!==RG().edit&&(POS.some(P=>t.slots[P.k]===id)||t.sub===id));
 const regTotal=()=>{const r=RG();return r1(POS.reduce((a,P)=>{const p=player(r.slots[P.k]);return a+(p?pScore(p,P.k):0)},0))};
-const regOk=()=>{const r=RG();return POS.every(P=>r.slots[P.k]!=null)&&regTotal()<=S.cap&&!!r.name.trim()};
+const regOk=()=>{const r=RG();return POS.every(P=>r.slots[P.k]!=null)&&(!S.cap||regTotal()<=S.cap)&&!!r.name.trim()};
 const subScore=p=>pScore(p,mainOf(p)||'TOP');
 function renderReg(){
-  const r=RG(),A=canEdit(),tot=regTotal(),cap=S.cap,full=POS.every(P=>r.slots[P.k]!=null),over=tot>cap;
+  const r=RG(),A=canEdit(),tot=regTotal(),cap=S.cap,full=POS.every(P=>r.slots[P.k]!=null),over=cap>0&&tot>cap;
   const pool=S.players.filter(p=>p.active),ql=r.q.trim().toLowerCase(),selLab=r.sel==='SUB'?'식스맨':PK[r.sel].n;
   const list=pool.filter(p=>(r.fpos==='ALL'||(r.fpos==='NONE'?!mainOf(p):mainOf(p)===r.fpos))&&(!ql||p.name.toLowerCase().includes(ql)))
     .map(p=>({p,s:r.sel==='SUB'?subScore(p):pScore(p,r.sel),t:regTeamOf(p.id),at:regSlotOf(p.id)}))
@@ -1721,7 +1720,7 @@ function renderReg(){
   const teamH=t=>`<div class="rg-t"><div class="hd" style="background:${t.color}">${esc(t.name)}</div>
     ${POS.map(P=>{const p=player(t.slots[P.k]);return`<div class="r"><span>${P.e} ${p?esc(p.name):'<span class="sub">공석</span>'}</span><b>${p?pScore(p,P.k):''}</b></div>`}).join('')}
     <div class="r sub">🔁 ${player(t.sub)?esc(player(t.sub).name):'-'}</div>
-    <div class="ft"><span>총합 <b class="${teamTotal(t)>cap?'neg':''}">${teamTotal(t)}</b></span>${A?`<span class="row gap"><button class="btn sm" data-a="rgedit" data-v="${t.id}">수정</button><button class="btn sm danger" data-a="rgdel" data-v="${t.id}">삭제</button></span>`:''}</div></div>`;
+    <div class="ft"><span>총합 <b class="${cap&&teamTotal(t)>cap?'neg':''}">${teamTotal(t)}</b></span>${A?`<span class="row gap"><button class="btn sm" data-a="rgedit" data-v="${t.id}">수정</button><button class="btn sm danger" data-a="rgdel" data-v="${t.id}">삭제</button></span>`:''}</div></div>`;
   const teams=S.teams.filter(t=>POS.some(P=>t.slots[P.k]!=null));
   V.innerHTML=`
   <div class="sec-head"><div><div class="h1">🧩 팀 구성</div>
@@ -1730,12 +1729,12 @@ function renderReg(){
     <div class="card"><div class="h2">🧩 팀 구성 ${r.edit?'<span class="tag t-gold">수정 중</span>':''}</div>
       <input class="inp" data-i="rgname" placeholder="팀 이름" maxlength="24" value="${esc(r.name)}" style="width:100%">
       ${POS.map(P=>slotH(P.k,P.n,P.e)).join('')}${slotH('SUB','식스맨','🔁')}
-      <div class="rg-sum ${over?'over':full?'ok':''}"><span>총합 점수 <span class="sub">식스맨 제외</span></span><b>${tot} <small>/ ${cap}</small></b></div>
-      ${over?`<div class="sub" style="color:var(--red);margin-top:6px">캡을 ${r1(tot-cap)}점 넘었어요</div>`:full?'':`<div class="sub" style="margin-top:6px">남은 점수 ${r1(cap-tot)}점 · 빈 자리 ${POS.filter(P=>r.slots[P.k]==null).length}개</div>`}
+      <div class="rg-sum ${over?'over':full?'ok':''}"><span>총합 점수 <span class="sub">식스맨 제외</span></span><b>${tot}${cap?` <small>/ ${cap}</small>`:''}</b></div>
+      ${over?`<div class="sub" style="color:var(--red);margin-top:6px">캡을 ${r1(tot-cap)}점 넘었어요</div>`:full?'':`<div class="sub" style="margin-top:6px">${cap?`남은 점수 ${r1(cap-tot)}점 · `:''}빈 자리 ${POS.filter(P=>r.slots[P.k]==null).length}개</div>`}
       <div class="row gap wrapr" style="margin-top:10px"><button class="btn" data-a="rgclear">↺ 비우기</button><button class="btn" data-a="rgcopy">📋 구성 복사</button>
         ${A?`<button class="btn pri" data-a="rgsave" ${regOk()?'':'disabled'}>${r.edit?'💾 수정 저장':'✅ 팀 등록'}</button>`:'<span class="sub">등록은 운영진만 · 구성 복사해서 운영진에게 보내 주세요</span>'}</div>
     </div>
-    <div class="card"><div class="h2">🏆 등록된 팀 <span class="sub">${teams.length}팀 · 캡 ${cap}점</span></div>
+    <div class="card"><div class="h2">🏆 등록된 팀 <span class="sub">${teams.length}팀${cap?` · 캡 ${cap}점`:' · 캡 미정'}</span></div>
       ${teams.length?`<div class="rg-teams">${teams.map(teamH).join('')}</div>`:'<div class="sub">아직 등록된 팀이 없어요</div>'}</div>
   </div>
   <div class="card"><div class="h2">👥 참가자 <span class="sub">${pool.length}명 · 점수 = ${esc(selLab)} 자리 기준</span></div>
@@ -1878,24 +1877,13 @@ function renderCfg(){
       <div class="posb">${POS.map(P=>{const v=S.posB[P.k]||0;return`<div class="cfg-row"><b>${P.e} 주 ${P.n}</b><span class="${vcls(v)}" style="font-weight:900;width:44px;text-align:center">${sgn(v)}%</span>
         <div class="stepper"><button data-a="posb" data-k="${P.k}" data-v="-10" ${D}>−</button><input type="number" step="10" data-c="posb" data-k="${P.k}" value="${v}" ${D}><button data-a="posb" data-k="${P.k}" data-v="10" ${D}>+</button></div></div>`}).join('')}</div>
       <div class="h2" style="margin-top:18px">🎯 팀 총점 캡</div>
-      <div class="cfg-row"><b style="flex:1">팀당 최대 점수</b><div class="stepper"><button data-a="capS" data-v="-1" ${D}>−</button><input type="number" data-c="cap" value="${S.cap}" ${D}><button data-a="capS" data-v="1" ${D}>+</button></div></div>
+      <div class="cfg-row"><b style="flex:1">팀당 최대 점수 <span class="sub">0 = 미정 (캡 없이 진행)</span></b><div class="stepper"><button data-a="capS" data-v="-1" ${D}>−</button><input type="number" data-c="cap" value="${S.cap}" ${D}><button data-a="capS" data-v="1" ${D}>+</button></div></div>
     </div>
-    <div class="card full"><div class="h2">➕➖ 점수 조정 항목 <span class="sub">멤버별로 켜고 끄는 가산·감산 항목 (이모지 · 이름 · 점수 · 설명)</span></div>
-      <div class="cfg-list">${S.adjs.map(a=>`<div class="cfg-row">
-        <input class="inp emo" data-c="adjE" data-id="${esc(a.id)}" value="${esc(a.e)}" maxlength="4" ${D}>
-        <input class="inp grow" data-c="adjN" data-id="${esc(a.id)}" value="${esc(a.n)}" maxlength="20" placeholder="항목 이름" ${D}>
-        <span class="${vcls(a.v)}" style="font-weight:900;width:34px;text-align:center">${sgn(a.v)}</span>
-        <div class="stepper"><button data-a="adjS" data-id="${esc(a.id)}" data-v="-1" ${D}>−</button><input type="number" data-c="adjV" data-id="${esc(a.id)}" value="${a.v}" ${D}><button data-a="adjS" data-id="${esc(a.id)}" data-v="1" ${D}>+</button></div>
-        <input class="inp grow2" data-c="adjD" data-id="${esc(a.id)}" value="${esc(a.d)}" maxlength="60" placeholder="설명 (선택)" ${D}>
-        <span class="tag t-mut">${usedA(a.id)}명 적용</span>
-        <button class="del" data-a="adel" data-id="${esc(a.id)}" title="삭제" ${D}>🗑</button></div>`).join('')||'<div class="empty-note">조정 항목이 없어요</div>'}</div>
-      <div class="row gap wrapr"><button class="btn sm pri" data-a="aadd" data-v="1" ${D}>＋ 가산 항목 (+1)</button><button class="btn sm pink" data-a="aadd" data-v="-1" ${D}>＋ 감산 항목 (−1)</button><button class="btn sm" data-a="adef" ${D}>↺ 기본 항목 복원</button></div>
-      <div class="note">예) 신규 멤버 −1, 연승 보정 +1, 주포지션 아님 −1 … 만들고 나서 [멤버] 카드의 '조정' 칩으로 사람별로 켜면 끝!</div>
-    </div>
+    <div class="card full"><div class="h2">⚖️ 운영진 보정</div><div class="sub">고정 가산·감산 항목은 없어요 · 운영진 판단 하에 선수별로 <b style="color:var(--txt)">±0.5점 단위</b> 조정이 있을 수 있어요 · 참가자·명단표에서 이름 → ⚙️ 창의 '운영진 보정'</div></div>
     <div class="card full"><div class="h2">🧪 계산식 미리보기</div>
-      <div class="formula"><span class="op">(</span><span class="tag t-teal">티어점수</span><span class="sub">(포지션 개별점수 있으면 그걸로)</span><span class="op">+</span><span class="tag t-violet">조정 항목 합</span><span class="op">) ×</span><span class="tag t-lime">주포지션 보정</span><span class="op">=</span><span class="tag t-gold">출전 점수</span><span class="op">→ 팀 5명 합계 ≤ ${S.cap}점</span></div>
+      <div class="formula"><span class="tag t-teal">티어점수</span><span class="sub">(포지션 개별점수 있으면 그걸로)</span><span class="op">×</span><span class="tag t-lime">주포지션 보정</span><span class="op">+</span><span class="tag t-violet">운영진 보정</span><span class="sub">(운영진 판단 · 0.5점 단위)</span><span class="op">=</span><span class="tag t-gold">출전 점수</span><span class="op">→ 팀 5명 합계${S.cap?` ≤ ${S.cap}점`:' (캡 미정)'}</span></div>
       ${ex?`<div class="sub" style="margin-top:12px">예시 · <b style="color:var(--txt)">${esc(ex.name)}</b> (티어 ${baseOf(ex)} ${adjSum(ex)?sgn(adjSum(ex))+' 조정':''})</div>
-      <div class="ex">${POS.map(P=>`<div>${P.e} ${P.n}<b>${ex.no.includes(P.k)?'✕':pScore(ex,P.k)}</b>(${laneBase(ex,P.k)} ${sgn(adjSum(ex))}) × ${100+posPct(ex,P.k)}%</div>`).join('')}</div>`:''}
+      <div class="ex">${POS.map(P=>`<div>${P.e} ${P.n}<b>${ex.no.includes(P.k)?'✕':pScore(ex,P.k)}</b>${laneBase(ex,P.k)} × ${100+posPct(ex,P.k)}% ${sgn(adjSum(ex))}</div>`).join('')}</div>`:''}
     </div>
   </div>`;
 }
@@ -1922,7 +1910,8 @@ function renderRules(){
         <div><ul class="rl">
           ${POS.filter(P=>S.posB[P.k]).map(P=>`<li><span class="ic">${P.e}</span><div><b>주포지션 ${P.n} ${sgn(S.posB[P.k])}%</b><p>${S.posB[P.k]>0?`주포지션이 ${P.n}인 선수가 ${P.n}로 출전하면 점수 × ${100+S.posB[P.k]}%`:`주포지션이 ${P.n}인 선수는 기본값부터 × ${100+S.posB[P.k]}%`}</p></div></li>`).join('')}
           ${S.adjs.map(a=>`<li><span class="ic">${esc(a.e)}</span><div><b>${esc(a.n)} ${sgn(a.v)}점</b><p>${esc(a.d||'조정 항목')}${S.players.some(p=>p.adj.includes(a.id))?` (${S.players.filter(p=>p.adj.includes(a.id)).map(p=>esc(nmT(p))).join(', ')})`:''}</p></div></li>`).join('')}
-          <li><span class="ic">🎯</span><div><b>팀 총점 캡 ${S.cap}점</b><p>캡 초과 시 편성 불가 → 팀 구성에서 등록이 막혀요</p></div></li>
+          <li><span class="ic">⚖️</span><div><b>운영진 보정 ±0.5점 단위</b><p>운영진 판단 하에 선수별로 0.5점 단위 조정이 있을 수 있어요 (주포지션 보정 뒤에 더함)</p></div></li>
+          ${S.cap?`<li><span class="ic">🎯</span><div><b>팀 총점 캡 ${S.cap}점</b><p>캡 초과 시 편성 불가 → 팀 구성에서 등록이 막혀요</p></div></li>`:''}
         </ul></div>
       </div>
       <div class="note">기본점수 = 티어점수 + 조정 항목. 라인 보정이 더해져 실제 출전 점수는 달라질 수 있어요.</div>
@@ -2546,8 +2535,9 @@ const ACT={
     ask('🗑 티어 구간 삭제',`'${esc(t.n)}' 구간을 삭제할까요?${n?`\n이 구간을 쓰는 ${n}명은 '직접 입력 ${t.s}점'으로 바뀌어요.`:''}`,()=>commit(()=>{S.players.forEach(p=>{if(p.tier===t.k){p.base=t.s;p.tier=''}});S.tiers=S.tiers.filter(x=>x.k!==t.k)}),'삭제')},
   tdef:()=>{if(!canEdit())return toast(RO_MSG,'err');ask('↺ 티어표 복원','추가공지 기준 티어표로 되돌릴까요?\n없어지는 구간을 쓰던 멤버는 현재 점수 그대로 직접 입력으로 바뀌어요.',()=>commit(()=>{const keep=new Set(DEF_TIERS.map(t=>t.k));S.players.forEach(p=>{if(p.tier&&!keep.has(p.tier)){p.base=baseOf(p);p.tier=''}});S.tiers=clone(DEF_TIERS)}),'복원')},
   posb:el=>commit(()=>{const k=el.dataset.k;S.posB[k]=clamp((S.posB[k]||0)+(+el.dataset.v),-50,50)}),
-  capS:el=>commit(()=>{S.cap=clamp(S.cap+(+el.dataset.v),1,99)}),
+  capS:el=>commit(()=>{S.cap=clamp(S.cap+(+el.dataset.v),0,99)}),
   adjS:el=>commit(()=>{const a=adjById(el.dataset.id);if(a)a.v=clamp(a.v+(+el.dataset.v),-20,20)}),
+  exS:el=>commit(()=>{const p=P_(el);p.ex=clamp((p.ex||0)+(+el.dataset.v),-5,5)}),
   aadd:el=>commit(()=>{const v=+el.dataset.v;S.adjs.push({id:'A'+(S.seq++),e:v<0?'➖':'⭐',n:v<0?'새 감산 항목':'새 가산 항목',v,d:''})}),
   adel:el=>{if(!canEdit())return toast(RO_MSG,'err');const a=adjById(el.dataset.id);if(!a)return;const n=S.players.filter(p=>p.adj.includes(a.id)).length;
     ask('🗑 조정 항목 삭제',`'${esc(a.e)} ${esc(a.n)}' 항목을 삭제할까요?${n?`\n적용 중인 ${n}명의 점수에서 ${sgn(-a.v)}점 바뀌어요.`:''}`,()=>commit(()=>{S.players.forEach(p=>p.adj=p.adj.filter(x=>x!==a.id));S.adjs=S.adjs.filter(x=>x.id!==a.id)}),'삭제')},
@@ -2661,7 +2651,7 @@ const ACT={
   ptog:el=>{const p=player(+el.dataset.v);if(!p)return;const t=p.active&&regTeamOf(p.id);if(t)return toast(`${p.name}님은 ${t.name}에 등록돼 있어요 — 먼저 팀에서 빼 주세요`,'err');commit(()=>{p.active=!p.active})},
   rgclear:()=>{UI.reg=null;render()},
   rgcopy:()=>{const r=RG(),L2=POS.map(P=>{const p=player(r.slots[P.k]);return`${P.e} ${P.n} : ${p?`${p.name} (${pScore(p,P.k)})`:'공석'}`});
-    const sb=player(r.sub);copyText(`🔥 ${r.name.trim()||'팀 이름 미정'}\n${L2.join('\n')}${sb?`\n🔁 식스맨 : ${sb.name}`:''}\n총합 ${regTotal()} / 캡 ${S.cap}점`)},
+    const sb=player(r.sub);copyText(`🔥 ${r.name.trim()||'팀 이름 미정'}\n${L2.join('\n')}${sb?`\n🔁 식스맨 : ${sb.name}`:''}\n총합 ${regTotal()}${S.cap?` / 캡 ${S.cap}점`:''}`)},
   rgsave:()=>{const r=RG();if(!regOk())return;
     const clash=[...POS.map(P=>r.slots[P.k]),r.sub].filter(v=>v!=null).map(id=>({p:player(id),t:regTeamOf(id)})).find(x=>x.t);
     if(clash)return toast(`${clash.p.name}님은 이미 ${clash.t.name} 소속이에요`,'err');
@@ -2704,7 +2694,7 @@ const CHG={
   nftier:el=>{const t=tierByK(el.value);if(t){NEW.tier=t.k;NEW.base=t.s}else{NEW.base=baseOf(NEW);NEW.tier=''}addModal(false)},
   nfbase:el=>{NEW.base=num(el.value,baseOf(NEW));NEW.tier='';addModal(false)},
   sort:el=>{UI.sort=el.value;renderRosterList()},
-  cap:el=>commit(()=>{S.cap=clamp(num(el.value,S.cap),1,99)}),
+  cap:el=>commit(()=>{S.cap=clamp(num(el.value,0),0,99)}),
   teamname:el=>commit(()=>{S.teams[+el.dataset.t].name=el.value.trim().slice(0,24)||`팀 ${+el.dataset.t+1}`}),
   tcolor:el=>commit(()=>{S.teams[+el.dataset.t].color=el.value}),
   tiername:el=>commit(()=>{const t=tierByK(el.dataset.k);if(t)t.n=el.value.trim().slice(0,30)||t.n}),
@@ -2712,7 +2702,8 @@ const CHG={
   posb:el=>commit(()=>{S.posB[el.dataset.k]=clamp(Math.round(num(el.value,0)/10)*10,-50,50)}),
   adjE:el=>commit(()=>{const a=adjById(el.dataset.id);if(a)a.e=el.value.trim().slice(0,4)||'➕'}),
   adjN:el=>commit(()=>{const a=adjById(el.dataset.id);if(a)a.n=el.value.trim().slice(0,20)||a.n}),
-  adjV:el=>commit(()=>{const a=adjById(el.dataset.id);if(a)a.v=clamp(num(el.value,a.v),-20,20)}),
+  adjV:el=>commit(()=>{const a=adjById(el.dataset.id);if(a)a.v=clamp(half(el.value,a.v),-20,20)}),
+  exV:el=>commit(()=>{const p=P_(el);p.ex=clamp(half(el.value,0),-5,5)}),
   adjD:el=>commit(()=>{const a=adjById(el.dataset.id);if(a)a.d=el.value.trim().slice(0,60)}),
   mname:el=>commit(()=>{S.meta.name=el.value.trim().slice(0,12)||'시즌4'}),
   mstart:el=>commit(()=>{if(el.value)S.meta.start=el.value}),
