@@ -139,6 +139,7 @@ select.inp option{background:#0b1424}
 .h-stats .stat .v{height:40px;display:flex;align-items:center;justify-content:center}
 .h-stats .stat .v.t{font-size:22px}
 .tsbar{margin-bottom:6px}
+.trule{line-height:1.65;font-size:14px}.trule h3{font-size:16px;margin:18px 0 6px;color:var(--gold2)}.trule h3:first-child{margin-top:0}.trule ul{margin:4px 0 8px;padding-left:20px}.trule li{margin:3px 0}.trule li.sub2{margin-left:18px;list-style:circle;color:var(--mut)}.trule p{margin:6px 0}.trule b{color:var(--txt)}
 .rg-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .rg-top>.card{margin:0}
 .rg-slot{display:grid;grid-template-columns:78px minmax(0,1fr) auto 22px;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line2);border-radius:12px;margin-top:6px;cursor:pointer;background:rgba(255,255,255,.02)}
@@ -728,7 +729,72 @@ const DEF_TIERS=[
 const DEF_ADJS=[]; // 시즌2: 고정 조정 항목 없음 · 운영진 판단으로 선수별 ±0.5점 단위 보정(p.ex)만
 /* 주포지션 보정(%) · 가산은 주포지션으로 출전할 때만, 감산은 기본값 자체에 적용 (서폿 주포 −10%) */
 const DEF_POSB={TOP:0,JGL:20,MID:10,ADC:0,SUP:-10};
-const AF=['players','teams','league','bracket','tiers','adjs','posB','cap','rules','mode']; // 시즌별로 보관하는 팀 대항전 필드
+const AF=['players','teams','league','bracket','tiers','adjs','posB','cap','rules','mode','trules']; // 시즌별로 보관하는 팀 대항전 필드
+/* 📜 시즌 룰 본문 (운영진이 ✏️ 수정) · 줄 맨앞 "## " = 소제목, "- " = 항목, "  - " = 하위 항목, **굵게** */
+const DEF_TRULES={
+flow:`롤가다 멤버들의 친목 도모와 실력 향상을 위한 팀 대항전이에요. 아래 규정을 숙지하고 매너 있게 즐겨 주세요!
+
+## 1. 참가 자격 · 팀 구성
+- **일반 내전 직전 시즌 최소 판수를 채운 멤버** 중 참가를 원하는 사람
+- **5인 1팀** (탑·정글·미드·원딜·서폿 각 1명)
+- 📊 점수 기준표를 참고해 자유롭게 팀을 구성해요
+- **팀 총점 캡: 미정** · 확정되면 공지해요 (팀원 5명 출전 점수 합이 캡 이하여야 해요)
+- 등록할 때 정한 포지션은 대회 중 바꿀 수 없어요
+
+## 2. 참가 접수
+- 🧩 팀 구성 탭에서 **팀명과 팀원(포지션 포함)을 직접 등록**해요 (누구나 등록 가능 · 수정·삭제는 운영진)
+- 접수 기간은 📅 일정 탭을 확인해 주세요
+- 참가비: **인당 1만원** (팀당 5만원)
+- 입금 계좌: **카카오뱅크 79795290691 이용성** (접수할 때 팀당 5만원 입금)
+
+## 3. 경기 방식
+- 최소 2팀 이상 참가하면 개최하고, 참가 팀 수에 따라 방식이 달라요
+  - 2팀: 5판 3선승제(Bo5) 단판 결승
+  - 3팀: Bo5 풀리그 (서로 한 번씩) → 승점(승리 1점)으로 순위
+  - 4팀 이상: 토너먼트 · **결승만 Bo5, 그 전 경기는 Bo3**
+- 풀리그 승점이 같으면 **이긴 게임의 시간을 모두 더해서 더 짧은 팀**이 위예요
+- 전 경기 **하드 피어리스** · 마지막 세트(Bo3의 3세트, Bo5의 5세트)까지 가면 그 세트는 드래프트 노벤전
+- 진영: 1세트는 랜덤(동전 던지기), 2세트부터는 직전 세트에서 진 팀이 선택
+- 대회 기간 안에서 대진에 맞춰 팀끼리 자율로 일정을 잡아요
+- 약속한 경기 시간에서 **15분 이상 지각하면 몰수패**
+- 경기 결과는 운영진이 🏆 대진·순위에 기록해요
+
+## 4. 상금
+- **승자 독식**: 모인 참가비 전액을 우승 팀에게 지급해요
+- 추가 후원과 MVP 상금은 확정되면 공지해요 (MVP는 대회 종료 다음 날 정오까지 롤가다 전체 익명 투표)
+
+## 5. 세부 · 예외 규정
+- 환불 불가: 등록과 참가비 납부가 끝난 뒤에는 단순 변심으로 환불할 수 없어요
+- 중도 해체 · 기권: 대회 중 팀이 해체되면 남은 경기는 기권패 (예: 3팀 중 1팀이 해체되면 남은 2팀이 Bo5 결승)
+- 선수 교체: 팀원이 이탈하면 **같은 포지션**으로 대체 영입 가능 · 경기 기간 안에 못 구하면 기권패
+  - 이탈한 사람의 참가비는 팀에 남으니, 대체 인원은 참가비를 내지 않아요
+- 트레이드: 팀끼리 합의하면 가능해요
+- 교체·트레이드 뒤에도 팀 총점 캡(확정 시)을 지켜야 해요
+- 팀 점수는 **접수 마감 시점**의 점수 기준표로 확인해요 · 이후 티어가 바뀌어도 등록된 팀은 그대로 유효
+- 매너 규정은 📢 공지의 운영 수칙을 따라요
+
+각 팀만의 날카로운 드래프트와 팀워크로 우승의 영광을 차지하세요! 🏆`,
+sched:`## 📅 시즌2 일정
+- 참가 신청 · 팀 구성: **12월 1일 ~ 12월 10일**
+- 대진 추첨: **12월 11일**
+- 대회 진행: **12월 12일 ~ 12월 27일**
+- 최종 순위 확정: 12월 27일
+- MVP 투표: 대회 종료 다음 날(12월 28일) 정오까지`
+};
+const normTRules=t=>Object.fromEntries(Object.keys(DEF_TRULES).map(k=>[k,typeof t?.[k]==='string'?t[k].slice(0,8000):DEF_TRULES[k]]));
+// 룰 본문 → HTML (esc 먼저, 그다음 아주 단순한 표기만)
+function trHTML(src){
+  const out=[];let list=null;
+  const flush=()=>{if(list){out.push(`<ul>${list.join('')}</ul>`);list=null}};
+  const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+  String(src||'').split('\n').forEach(l=>{
+    if(/^## /.test(l)){flush();out.push(`<h3>${inl(l.slice(3))}</h3>`)}
+    else if(/^\s{2,}- /.test(l)){(list||(list=[])).push(`<li class="sub2">${inl(l.replace(/^\s+- /,''))}</li>`)}
+    else if(/^- /.test(l)){(list||(list=[])).push(`<li>${inl(l.slice(2))}</li>`)}
+    else if(!l.trim())flush();
+    else{flush();out.push(`<p>${inl(l)}</p>`)}});
+  flush();return out.join('');
+}
 const EV=(e,t,d)=>({e,t,d});
 const DEF_RULES={
   rank:{items:[
@@ -872,6 +938,7 @@ function normalize(src){
   o.league=normLeague(src.league);
   o.rules=normRules(src.rules);
   o.ts=normTS(src.ts);
+  o.trules=normTRules(src.trules);
   return o;
 }
 let S=(()=>{try{const raw=localStorage.getItem(LS_DATA);return raw?normalize(JSON.parse(raw)):defaultState()}catch(e){return defaultState()}})();
@@ -1052,7 +1119,7 @@ function renderHeader(){
   $('#hdrR').innerHTML=`<button class="pill" data-a="tab" data-v="settings" title="저장 방식"><span class="dot ${dotC}"></span><span class="lbtxt">${txt}</span></button>
     ${isAdmin()?`<button class="pill" data-a="lockadmin" style="color:var(--gold2)" title="로그아웃">🛠 <span class="lbtxt">운영진</span></button>`
       :`<button class="pill" data-a="unlock" style="color:var(--amber)">🔐 <span class="lbtxt">운영진 로그인</span></button>`}`;
-  const rb=$('#robar'),showRB=!isAdmin()&&!['home','part','casual','records','stats','draft'].includes(UI.tab);
+  const rb=$('#robar'),showRB=!isAdmin()&&!['home','part','reg','casual','records','stats','draft'].includes(UI.tab);
   rb.classList.toggle('hidden',!showRB);
   if(showRB)rb.innerHTML=`<div>👀 보기 전용 모드 · ${S.pinHash?'수정하려면 운영진 PIN을 입력하세요':'아직 운영진 PIN이 없어요 — 먼저 만들어주세요'} <span class="sub">(🎮 일반내전은 누구나 조작 가능)</span><button class="btn sm gold" data-a="unlock">${S.pinHash?'🔐 PIN 입력':'🔐 PIN 만들기'}</button></div>`;
 }
@@ -1719,20 +1786,19 @@ function renderReg(){
       <span class="sc">${p?(k==='SUB'?subScore(p):pScore(p,k)):''}</span>${p?`<button class="x" data-a="rgx" data-v="${k}" title="빼기">✕</button>`:'<span></span>'}</div>`};
   const teamH=t=>`<div class="rg-t"><div class="hd" style="background:${t.color}">${esc(t.name)}</div>
     ${POS.map(P=>{const p=player(t.slots[P.k]);return`<div class="r"><span>${P.e} ${p?esc(p.name):'<span class="sub">공석</span>'}</span><b>${p?pScore(p,P.k):''}</b></div>`}).join('')}
-    <div class="r sub">🔁 ${player(t.sub)?esc(player(t.sub).name):'-'}</div>
     <div class="ft"><span>총합 <b class="${cap&&teamTotal(t)>cap?'neg':''}">${teamTotal(t)}</b></span>${A?`<span class="row gap"><button class="btn sm" data-a="rgedit" data-v="${t.id}">수정</button><button class="btn sm danger" data-a="rgdel" data-v="${t.id}">삭제</button></span>`:''}</div></div>`;
   const teams=S.teams.filter(t=>POS.some(P=>t.slots[P.k]!=null));
   V.innerHTML=`
   <div class="sec-head"><div><div class="h1">🧩 팀 구성</div>
-    <div class="sub">자리를 고르고 아래 참가자를 누르면 들어가요 · 점수는 그 자리 기준으로 자동 계산 (주포지션 보정 포함) · 등록은 운영진</div></div></div>
+    <div class="sub">자리를 고르고 아래 참가자를 누르면 들어가요 · 점수는 그 자리 기준으로 자동 계산 (주포지션 보정 포함) · 누구나 등록 가능 · 수정·삭제는 운영진</div></div></div>
   <div class="rg-top">
     <div class="card"><div class="h2">🧩 팀 구성 ${r.edit?'<span class="tag t-gold">수정 중</span>':''}</div>
       <input class="inp" data-i="rgname" placeholder="팀 이름" maxlength="24" value="${esc(r.name)}" style="width:100%">
-      ${POS.map(P=>slotH(P.k,P.n,P.e)).join('')}${slotH('SUB','식스맨','🔁')}
-      <div class="rg-sum ${over?'over':full?'ok':''}"><span>총합 점수 <span class="sub">식스맨 제외</span></span><b>${tot}${cap?` <small>/ ${cap}</small>`:''}</b></div>
+      ${POS.map(P=>slotH(P.k,P.n,P.e)).join('')}
+      <div class="rg-sum ${over?'over':full?'ok':''}"><span>총합 점수</span><b>${tot}${cap?` <small>/ ${cap}</small>`:''}</b></div>
       ${over?`<div class="sub" style="color:var(--red);margin-top:6px">캡을 ${r1(tot-cap)}점 넘었어요</div>`:full?'':`<div class="sub" style="margin-top:6px">${cap?`남은 점수 ${r1(cap-tot)}점 · `:''}빈 자리 ${POS.filter(P=>r.slots[P.k]==null).length}개</div>`}
       <div class="row gap wrapr" style="margin-top:10px"><button class="btn" data-a="rgclear">↺ 비우기</button><button class="btn" data-a="rgcopy">📋 구성 복사</button>
-        ${A?`<button class="btn pri" data-a="rgsave" ${regOk()?'':'disabled'}>${r.edit?'💾 수정 저장':'✅ 팀 등록'}</button>`:'<span class="sub">등록은 운영진만 · 구성 복사해서 운영진에게 보내 주세요</span>'}</div>
+        ${viewK()&&!A?'':`<button class="btn pri" data-a="rgsave" ${regOk()?'':'disabled'}>${r.edit?'💾 수정 저장':'✅ 팀 등록'}</button>`}</div>
     </div>
     <div class="card"><div class="h2">🏆 등록된 팀 <span class="sub">${teams.length}팀${cap?` · 캡 ${cap}점`:' · 캡 미정'}</span></div>
       ${teams.length?`<div class="rg-teams">${teams.map(teamH).join('')}</div>`:'<div class="sub">아직 등록된 팀이 없어요</div>'}</div>
@@ -1756,10 +1822,24 @@ function psetModal(id,focus=true){
   modal(`<div class="mh">⚙️ ${nmH(p)} 설정</div><div class="mgrid" style="grid-template-columns:1fr">${mcard(p)}</div>
     <div class="mbtns"><button class="btn pri" data-a="mclose">완료</button></div>`,focus);
 }
+// 📜 시즌 룰: [대회 진행 방식 | 일정 | 점수 기준표] · 앞 두 개는 운영진이 글로 수정, 점수 기준표는 ⚙️ 설정 값 그대로
+const TR_TABS=[['flow','📋 대회 진행 방식'],['sched','📅 일정'],['score','📊 점수 기준표']];
 function renderTRule(){
-  const o=UI.rtab;UI.rtab='team';renderRules();UI.rtab=o;
-  V.querySelector('.g-vtabs')?.remove();
-  const h=V.querySelector('.sec-head');if(h)h.innerHTML=`<div><div class="h1">📜 ${esc(tsName())} 룰</div><div class="sub">이 시즌 팀 대항전 점수 기준과 규칙${viewK()?' · 마감된 시즌 기록':''}</div></div>`;
+  const t=TR_TABS.some(([k])=>k===UI.trt)?UI.trt:'flow',A=canEdit(),R=S.trules||DEF_TRULES;
+  const head=`<div class="sec-head"><div><div class="h1">📜 ${esc(tsName())} 룰</div><div class="sub">팀 대항전 진행 방식 · 일정 · 점수 기준${viewK()?' · 마감된 시즌 기록':''}</div></div>
+    ${A&&t!=='score'?'<button class="btn" data-a="tredit">✏️ 수정</button>':A?'<button class="btn" data-a="tab" data-v="cfg">⚙️ 점수 기준 수정</button>':''}</div>
+  <div class="g-vtabs">${TR_TABS.map(([k,n])=>`<button class="${t===k?'on':''}" data-a="trt" data-v="${k}">${n}</button>`).join('')}</div>`;
+  if(t==='score'){ // 공지의 점수 편성 카드만 가져오고, 그 아래 일반 내전 규칙(랭킹·노출·포상)은 뺌
+    const o=UI.rtab;UI.rtab='team';renderRules();UI.rtab=o;
+    const sc=V.querySelector('.rules .card.r-t');V.innerHTML=head+`<div class="rules r-team">${sc?sc.outerHTML:''}</div>`;return}
+  V.innerHTML=head+`<div class="card trule">${trHTML(R[t])}</div>`;
+}
+function trEditModal(){
+  const t=UI.trt==='sched'?'sched':'flow',R=S.trules||DEF_TRULES;
+  modal(`<div class="mh">✏️ ${t==='sched'?'일정':'대회 진행 방식'} 수정</div>
+    <div class="sub">줄 맨 앞 <b>## </b> = 소제목 · <b>- </b> = 항목 · <b>&nbsp;&nbsp;- </b>(띄어쓰기 2칸) = 하위 항목 · <b>**글자**</b> = 굵게</div>
+    <textarea class="inp" id="trTxt" style="width:100%;min-height:52vh;margin-top:10px;font-size:13px;line-height:1.5" maxlength="8000">${esc(R[t])}</textarea>
+    <div class="mbtns"><button class="btn" data-a="trdef">↺ 기본 초안으로</button><button class="btn" data-a="mclose">취소</button><button class="btn pri" data-a="trsave">💾 저장</button></div>`);
 }
 function renderBracket(){
   V.innerHTML=`
@@ -2636,6 +2716,10 @@ const ACT={
   mclose:()=>closeModal(),
   rtab:el=>{UI.rtab=el.dataset.v;render()},
   tseason:el=>{UI.tseason=el.dataset.v;SEL=null;render()},
+  trt:el=>{UI.trt=el.dataset.v;render()},
+  tredit:()=>trEditModal(),
+  trsave:()=>{const t=UI.trt==='sched'?'sched':'flow',v=($('#trTxt')?.value||'').slice(0,8000);if(commit(()=>{S.trules={...(S.trules||DEF_TRULES),[t]:v}})){closeModal();toast('💾 저장했어요')}},
+  trdef:()=>{const t=UI.trt==='sched'?'sched':'flow',x=$('#trTxt');if(x)x.value=DEF_TRULES[t]},
   tsnew:()=>{const c=S.ts.list.find(x=>x.k===S.ts.cur),n=Math.max(...S.ts.list.map(x=>+x.k.slice(1)))+1;
     ask('🔥 새 시즌 시작',`${esc(c.n)}을(를) 마감하고 지금 팀·대진·점수 기준·참가자 점수를 그대로 보관해요.\n시즌${n}은 점수 기준과 멤버를 이어받고, 참가자 체크·팀·대진은 비운 상태로 시작해요.`,()=>commit(()=>{
       S.ts.arch[c.k]=clone(Object.fromEntries(AF.map(f=>[f,S[f]])));c.done=true;
@@ -2644,22 +2728,33 @@ const ACT={
   rgsel:el=>{RG().sel=el.dataset.v;render()},
   rgx:el=>{const r=RG(),k=el.dataset.v;if(k==='SUB')r.sub=null;else r.slots[k]=null;r.sel=k;render()},
   rgpick:el=>{const r=RG(),id=+el.dataset.v,at=regSlotOf(id);
-    if(at){if(at==='SUB')r.sub=null;else r.slots[at]=null;r.sel=at;return render()}
-    const k=r.sel||'TOP';if(k==='SUB')r.sub=id;else r.slots[k]=id;
-    r.sel=POS.map(P=>P.k).find(x=>r.slots[x]==null)||(r.sub==null?'SUB':k);render()},
+    if(at){r.slots[at]=null;r.sel=at;return render()}
+    const k=POS.some(P=>P.k===r.sel)?r.sel:'TOP';r.slots[k]=id;
+    r.sel=POS.map(P=>P.k).find(x=>r.slots[x]==null)||k;render()},
   rgpos:el=>{RG().fpos=el.dataset.v;render()},
   ptog:el=>{const p=player(+el.dataset.v);if(!p)return;const t=p.active&&regTeamOf(p.id);if(t)return toast(`${p.name}님은 ${t.name}에 등록돼 있어요 — 먼저 팀에서 빼 주세요`,'err');commit(()=>{p.active=!p.active})},
   rgclear:()=>{UI.reg=null;render()},
   rgcopy:()=>{const r=RG(),L2=POS.map(P=>{const p=player(r.slots[P.k]);return`${P.e} ${P.n} : ${p?`${p.name} (${pScore(p,P.k)})`:'공석'}`});
-    const sb=player(r.sub);copyText(`🔥 ${r.name.trim()||'팀 이름 미정'}\n${L2.join('\n')}${sb?`\n🔁 식스맨 : ${sb.name}`:''}\n총합 ${regTotal()}${S.cap?` / 캡 ${S.cap}점`:''}`)},
-  rgsave:()=>{const r=RG();if(!regOk())return;
-    const clash=[...POS.map(P=>r.slots[P.k]),r.sub].filter(v=>v!=null).map(id=>({p:player(id),t:regTeamOf(id)})).find(x=>x.t);
+    copyText(`🔥 ${r.name.trim()||'팀 이름 미정'}\n${L2.join('\n')}\n총합 ${regTotal()}${S.cap?` / 캡 ${S.cap}점`:''}`)},
+  // 새 팀 등록은 누구나(진행 중 시즌) → 서버 최신본에 트랜잭션으로 팀만 추가 · 수정은 운영진(commit)
+  rgsave:async()=>{const r=RG();if(!regOk())return;
+    const clash=POS.map(P=>r.slots[P.k]).map(id=>({p:player(id),t:regTeamOf(id)})).find(x=>x.t);
     if(clash)return toast(`${clash.p.name}님은 이미 ${clash.t.name} 소속이에요`,'err');
-    const nm=r.name.trim().slice(0,24),edit=r.edit;
-    if(commit(()=>{let t=edit?S.teams.find(x=>x.id===edit):null;
-      if(!t)t=S.teams.find(x=>POS.every(P=>x.slots[P.k]==null)&&x.sub==null)||null;
-      if(!t){t=newTeam(S,S.teams.length);S.teams.push(t)}
-      t.name=nm;POS.forEach(P=>t.slots[P.k]=r.slots[P.k]);t.sub=r.sub;UI.reg=null}))toast(edit?'💾 팀 수정 완료':`✅ ${nm} 등록 완료!`)},
+    const nm=r.name.trim().slice(0,24),edit=r.edit,slots={...r.slots},put=t=>{t.name=nm;POS.forEach(P=>t.slots[P.k]=slots[P.k]);t.sub=null};
+    if(edit){if(commit(()=>{const t=S.teams.find(x=>x.id===edit);if(t)put(t);UI.reg=null}))toast('💾 팀 수정 완료');return}
+    if(viewK()){if(commit(()=>{const t=newTeam(S,S.teams.length);put(t);S.teams.push(t);UI.reg=null}))toast(`✅ ${nm} 등록 완료!`);return}
+    if(!fb||!fb.got)return toast('서버 연결 중이에요 · 잠시 후 다시 눌러 주세요','err');
+    const b=$('[data-a="rgsave"]');if(b)b.disabled=true;
+    try{
+      await fb.fs.runTransaction(fb.db,async tx=>{
+        const snap=await tx.get(fb.ref),d=snap.exists()?snap.data():null;if(!d||!d.json)throw new Error('nodata');
+        const cur=normalize(JSON.parse(d.json)),ids=POS.map(P=>slots[P.k]);
+        const c=cur.teams.find(t=>POS.some(P=>ids.includes(t.slots[P.k])));if(c)throw new Error('clash:'+c.name);
+        const t=newTeam(cur,cur.teams.length);put(t);cur.teams.push(t);cur.updatedAt=Date.now();
+        tx.set(fb.ref,{json:JSON.stringify(cur),by:'reg-'+CLIENT,at:Date.now()});
+      });
+      UI.reg=null;render();toast(`✅ ${nm} 등록 완료!`);
+    }catch(e){console.error(e);const m=String(e&&e.message||'');toast(m.startsWith('clash:')?`이미 ${m.slice(6)}에 등록된 팀원이 있어요`:'등록 실패 — 다시 시도해 주세요','err');if(b)b.disabled=false}},
   rgedit:el=>{const t=S.teams.find(x=>x.id===el.dataset.v);if(!t)return;UI.reg={name:t.name,slots:{...t.slots},sub:t.sub??null,sel:'TOP',fpos:'ALL',q:'',edit:t.id};render();scrollTo({top:0,behavior:'smooth'})},
   rgdel:el=>{const t=S.teams.find(x=>x.id===el.dataset.v);if(!t)return;ask('🗑 팀 등록 삭제',`'${esc(t.name)}' 팀 등록을 지울까요?`,()=>commit(()=>{S.teams=S.teams.filter(x=>x.id!==t.id);if(UI.reg?.edit===t.id)UI.reg=null}),'삭제')},
   bnew:()=>{let nm='';try{nm=localStorage.getItem('lolgada.brd.name')||''}catch(e){}
