@@ -445,6 +445,9 @@ select.inp option{background:#0b1424}
 .vpos{color:var(--lime)}.vneg{color:#ff8cc0}.vzero{color:var(--mut)}
 .formula{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:900;font-size:15px;padding:12px;border-radius:12px;background:rgba(0,0,0,.25)}
 .formula .op{color:var(--mut)}
+.fml{margin-top:14px;padding:14px 16px;border-radius:12px;background:rgba(0,0,0,.25);line-height:1.7}
+.fml-h{font-weight:900;margin-bottom:6px}.fml-eq{font-weight:900;font-size:15px;color:var(--teal2)}
+.fml ul{margin:8px 0 0;padding-left:18px}.fml-ex{margin-top:8px;color:var(--mut);font-size:13px}.fml-ex b{color:var(--txt)}
 .ex{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
 .ex div{padding:10px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line2);text-align:center;font-size:12px;color:var(--mut);font-weight:800}
 .ex div b{display:block;font-size:22px;color:var(--gold2)}
@@ -485,7 +488,8 @@ body.capture .sheet-wrap{max-width:880px;margin:0 auto}
 .sheet-side .board .h2 .mla{margin-left:0}
 .sheet-side .board-img{max-height:calc(100vh - 260px)}
 .sheet-side .board-drop{padding:20px 12px;font-size:12.5px;line-height:1.6}
-body.capture .sheet-side{display:none}
+body.capture .sheet-side,body.capture .part-fml{display:none}
+.part-fml{margin-top:14px}.part-fml .fml{margin-top:0}
 body.capture .sheet-layout{display:block}
 @media(max-width:1240px){.sheet-layout{grid-template-columns:1fr}.sheet-side .board{position:static}.sheet-side .board-img{max-height:620px}}
 .pngprev{width:100%;border-radius:12px;border:1px solid var(--line2);margin-top:12px}
@@ -1011,18 +1015,20 @@ const player=id=>id==null?null:S.players.find(p=>p.id===id)||null;
 const tierOf=p=>p.tier?S.tiers.find(t=>t.k===p.tier)||null:null;
 const baseOf=p=>{const t=tierOf(p);return t?t.s:p.base};
 const adjOf=id=>S.adjs.find(a=>a.id===id);
-// 운영진 보정 = 조정 항목(오더·심사위원) + 선수별 직접 보정(p.ex) · 0.5점 단위 · 주포지션 보정 뒤에 더함
+// 운영진 보정 = 조정 항목 + 선수별 직접 보정(p.ex) · 0.5점 단위 · 티어점수에 먼저 더한 뒤 주포지션 보정을 곱함
 const adjSum=p=>p.adj.reduce((a,id)=>a+(adjOf(id)?.v||0),0)+(p.ex||0);
 const adjIcons=p=>p.adj.map(id=>adjOf(id)?.e||'').join('');
 // 기본점수 = (티어 + 조정) × 감산 주포지션 보정(서폿 주포 −10%) — 출전 라인과 상관없이 기본값부터 깎음
 const supMul=p=>{const v=S.posB[mainOf(p)]||0;return v<0?1+v/100:1};
-const totalBase=p=>Math.round((baseOf(p)*supMul(p)+adjSum(p))*10)/10;
+const totalBase=p=>t1((baseOf(p)+adjSum(p))*supMul(p));
 const laneBase=(p,k)=>Number.isFinite(p.ps?.[k])?p.ps[k]:baseOf(p);
 const r1=x=>Math.round(x*10)/10;
+// 선수 점수는 소수점 둘째 자리부터 버림 (7.15 → 7.1) · 1e-9는 6.3이 6.2999…로 잘리는 부동소수 오차 방지
+const t1=x=>Math.trunc(x*10+(x<0?-1e-9:1e-9))/10;
 const mainOf=p=>p.pos?.[0]||'';
 // 주포지션 보정: 가산(정글·미드)은 주포지션으로 출전할 때만, 감산(서폿)은 그 선수 기본값 전체에
 const posPct=(p,k)=>{const m=mainOf(p),v=S.posB[m]||0;return m&&(m===k||v<0)?v:0};
-const pScore=(p,k)=>r1(laneBase(p,k)*(1+posPct(p,k)/100)+adjSum(p));
+const pScore=(p,k)=>t1((laneBase(p,k)+adjSum(p))*(1+posPct(p,k)/100));
 const teamTotal=t=>r1(POS.reduce((a,P)=>{const p=player(t.slots[P.k]);return a+(p?pScore(p,P.k):0)},0));
 const slotted=()=>{const s=new Set();S.teams.forEach(t=>POS.forEach(P=>{if(t.slots[P.k]!=null)s.add(t.slots[P.k])}));return s};
 const benchList=()=>{const s=slotted();return S.players.filter(p=>p.active&&!s.has(p.id)).sort((a,b)=>totalBase(b)-totalBase(a)||nameSort(a,b))};
@@ -1296,7 +1302,7 @@ function mcard(p){
     </div>
     <div class="mc-score">
       <div class="big">${totalBase(p)}</div>
-      <div class="lbl">기본점수<br><span style="color:var(--teal2)">티어 ${baseOf(p)}${supMul(p)<1?` × ${Math.round(supMul(p)*100)}% <span class="sub">(주 ${PK[mainOf(p)].n})</span>`:''}${as?` <span class="${vcls(as)}">${sgn(as)}</span> 운영진 보정`:''}</span></div>
+      <div class="lbl">기본점수<br><span style="color:var(--teal2)">${as&&supMul(p)<1?'(':''}티어 ${baseOf(p)}${as?` <span class="${vcls(as)}">${sgn(as)}</span> 운영진 보정`:''}${as&&supMul(p)<1?')':''}${supMul(p)<1?` × ${supMul(p)} <span class="sub">(주 ${PK[mainOf(p)].n})</span>`:''}</span></div>
       <div class="badges">${p.adj.map(id=>{const a=adjOf(id);return a?`<span class="tag ${a.v<0?'t-pink':'t-violet'}">${esc(a.e)} ${esc(a.n)}</span>`:''}).join('')}</div>
     </div>
     <div class="mc-title"><span>🏷️ 칭호</span><div class="tcwrap"><input class="inp" data-c="title" data-id="${p.id}" maxlength="16" placeholder="비워두면 표시 안 함" value="${esc(p.title)}" ${D}>
@@ -1424,6 +1430,7 @@ function renderSheet(){
   </div>
   <div class="sheet-layout"><div class="sheet-main"><div class="sheet-wrap" id="sheetWrap">${sheetHTML()}</div></div>
     <aside class="sheet-side">${boardCard()}${distCard()}</aside></div>
+  <div class="card part-fml"><div class="h2">📐 점수 산식</div>${fmlHTML().replace('<div class="fml-h">📐 산식</div>','')}</div>
   <div class="capx"><button class="btn" data-a="capture">✕ 캡쳐 모드 끝내기</button></div>`;
   fitSheet();
 }
@@ -1961,9 +1968,9 @@ function renderCfg(){
     </div>
     <div class="card full"><div class="h2">⚖️ 운영진 보정</div><div class="sub">고정 가산·감산 항목은 없어요 · 운영진 판단 하에 선수별로 <b style="color:var(--txt)">±0.5점 단위</b> 조정이 있을 수 있어요 · 참가자·명단표에서 이름 → ⚙️ 창의 '운영진 보정'</div></div>
     <div class="card full"><div class="h2">🧪 계산식 미리보기</div>
-      <div class="formula"><span class="tag t-teal">티어점수</span><span class="sub">(포지션 개별점수 있으면 그걸로)</span><span class="op">×</span><span class="tag t-lime">주포지션 보정</span><span class="op">+</span><span class="tag t-violet">운영진 보정</span><span class="sub">(운영진 판단 · 0.5점 단위)</span><span class="op">=</span><span class="tag t-gold">출전 점수</span><span class="op">→ 팀 5명 합계${S.cap?` ≤ ${S.cap}점`:' (캡 미정)'}</span></div>
+      <div class="formula"><span class="op">(</span><span class="tag t-teal">티어점수</span><span class="op">+</span><span class="tag t-violet">운영진 보정</span><span class="op">)</span><span class="op">×</span><span class="tag t-lime">주포지션 보정</span><span class="op">=</span><span class="tag t-gold">출전 점수</span><span class="sub">(둘째 자리부터 버림)</span><span class="op">→ 팀 5명 합계${S.cap?` ≤ ${S.cap}점`:' (캡 미정)'}</span></div>
       ${ex?`<div class="sub" style="margin-top:12px">예시 · <b style="color:var(--txt)">${esc(ex.name)}</b> (티어 ${baseOf(ex)} ${adjSum(ex)?sgn(adjSum(ex))+' 조정':''})</div>
-      <div class="ex">${POS.map(P=>`<div>${P.e} ${P.n}<b>${ex.no.includes(P.k)?'✕':pScore(ex,P.k)}</b>${laneBase(ex,P.k)} × ${100+posPct(ex,P.k)}% ${sgn(adjSum(ex))}</div>`).join('')}</div>`:''}
+      <div class="ex">${POS.map(P=>`<div>${P.e} ${P.n}<b>${ex.no.includes(P.k)?'✕':pScore(ex,P.k)}</b>${adjSum(ex)?`(${laneBase(ex,P.k)} ${sgn(adjSum(ex))})`:laneBase(ex,P.k)} × ${(100+posPct(ex,P.k))/100}</div>`).join('')}</div>`:''}
     </div>
   </div>`;
 }
@@ -1999,6 +2006,8 @@ function renderRules(){
   </div></details>`:'';
   V.innerHTML=head+brdHTML(rt,pin);brdSync(rt);
 }
+// 받침 있으면 a(이/은), 없으면 b(가/는)
+const jo=(s,a,b)=>{const c=s.charCodeAt(s.length-1)-0xAC00;return c>=0&&c<11172&&c%28?a:b};
 // 팀대항전 점수 편성 기준 카드 (📜 시즌 룰 → 점수 기준표)
 function scoreCardHTML(){
   return `<div class="card full"><div class="h2">🧮 팀대항전 점수 편성 기준</div>
@@ -2008,12 +2017,25 @@ function scoreCardHTML(){
         <div><ul class="rl">
           ${POS.filter(P=>S.posB[P.k]).map(P=>`<li><span class="ic">${P.e}</span><div><b>주포지션 ${P.n} ${sgn(S.posB[P.k])}%</b><p>${S.posB[P.k]>0?`주포지션이 ${P.n}인 선수가 ${P.n}로 출전하면 점수 × ${100+S.posB[P.k]}%`:`주포지션이 ${P.n}인 선수는 기본값부터 × ${100+S.posB[P.k]}%`}</p></div></li>`).join('')}
           ${S.adjs.map(a=>`<li><span class="ic">${esc(a.e)}</span><div><b>${esc(a.n)} ${sgn(a.v)}점</b><p>${esc(a.d||'조정 항목')}${S.players.some(p=>p.adj.includes(a.id))?` (${S.players.filter(p=>p.adj.includes(a.id)).map(p=>esc(nmT(p))).join(', ')})`:''}</p></div></li>`).join('')}
-          <li><span class="ic">⚖️</span><div><b>운영진 보정 ±0.5점 단위</b><p>운영진 판단 하에 선수별로 0.5점 단위 조정이 있을 수 있어요 (주포지션 보정 뒤에 더함)</p></div></li>
+          <li><span class="ic">⚖️</span><div><b>운영진 보정 ±0.5점 단위</b><p>운영진 판단 하에 선수별로 0.5점 단위 조정이 있을 수 있어요 (티어점수에 먼저 더한 뒤 주포지션 보정을 곱함)</p></div></li>
           ${S.cap?`<li><span class="ic">🎯</span><div><b>팀 총점 캡 ${S.cap}점</b><p>캡 초과 시 편성 불가 → 팀 구성에서 등록이 막혀요</p></div></li>`:''}
         </ul></div>
       </div>
-      <div class="note">기본점수 = 티어점수 + 조정 항목. 라인 보정이 더해져 실제 출전 점수는 달라질 수 있어요.</div>
+      ${fmlHTML()}
     </div>`;
+}
+// 📐 점수 산식 (점수 기준표 · 참가자 명단 아래 공용)
+function fmlHTML(){
+  return `<div class="fml">
+        <div class="fml-h">📐 산식</div>
+        <div class="fml-eq">출전 점수 = ( 티어점수 + 운영진 보정 ) × 주포지션 보정</div>
+        <div class="fml-eq">팀 총점 = 5명 출전 점수의 합${S.cap?` ≤ ${S.cap}점`:''}</div>
+        <ul>
+          <li><b>주포지션 보정</b> — ${POS.filter(P=>S.posB[P.k]>0).map(P=>`주 ${P.n}${jo(P.n,'이','가')} ${P.n}로 출전 ×${(100+S.posB[P.k])/100}`).join(' · ')}${POS.some(P=>S.posB[P.k]<0)?` · ${POS.filter(P=>S.posB[P.k]<0).map(P=>`주 ${P.n}${jo(P.n,'은','는')} 어느 자리든 ×${(100+S.posB[P.k])/100}`).join(' · ')}`:''} · 그 외 ×1</li>
+          <li><b>소수점</b> — 선수 점수는 소수점 첫째 자리까지만 쓰고, <b>둘째 자리부터는 버려요</b> (반올림 아님)</li>
+        </ul>
+        <div class="fml-ex">예) 마스터 0~399 (6점) · 운영진 보정 +0.5 · 주 미드가 미드로 출전<br>( 6 + 0.5 ) × 1.1 = 7.15 → <b>7.1점</b></div>
+      </div>`;
 }
 // 운영수칙: 카드·아이콘 없이 줄글
 function opsHTML(R){
