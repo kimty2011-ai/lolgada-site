@@ -1986,9 +1986,11 @@ function exposeNeed(g){if(!Number.isFinite(g))return null;const r=[...S.rules.ex
 function renderRules(){
   const R=S.rules,g=parseInt(UI.games,10),need=exposeNeed(g);
   const nR=R.expose.rows.length,nA=R.award.rows.length;
-  const rt=['ops','notice','board'].includes(UI.rtab)?UI.rtab:'ops';
+  // 운영수칙은 다듬는 동안 비공개 — 운영진에게만 보인다
+  const ops=canEdit(),tabs=[...(ops?[['ops','운영수칙 (비공개)']]:[]),['notice','공지사항'],['board','게시판']];
+  const rt=tabs.some(([k])=>k===UI.rtab)?UI.rtab:tabs[0][0];
   const head=`<div class="sec-head"><div><div class="h1">📢 공지</div></div></div>
-  <div class="g-vtabs">${[['ops','운영수칙'],['notice','공지사항'],['board','게시판']].map(([k,n])=>`<button class="${rt===k?'on':''}" data-a="rtab" data-v="${k}">${n}</button>`).join('')}</div>`;
+  <div class="g-vtabs">${tabs.map(([k,n])=>`<button class="${rt===k?'on':''}" data-a="rtab" data-v="${k}">${n}</button>`).join('')}</div>`;
   if(rt==='ops'){V.innerHTML=head+opsHTML(R);return}
   // 공지사항 = 운영진이 쓰는 글 목록 + 맨 위 고정 글(시즌 룰북) · 게시판 = 누구나
   const pin=rt==='notice'?`<details class="brd-p"><summary><b>📌 ${esc(S.meta.name)} 내전 룰북</b><span class="sub">고정</span></summary>
